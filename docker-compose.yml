@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: visionmate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DATABASE_USER:-visionmate}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-visionmate_dev}
+      POSTGRES_DB: ${DATABASE_NAME:-visionmate}
+    ports:
+      - "${DATABASE_PORT:-5432}:5432"
+    volumes:
+      - visionmate_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-visionmate} -d ${DATABASE_NAME:-visionmate}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: visionmate-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - visionmate_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  visionmate_postgres_data:
+  visionmate_redis_data:

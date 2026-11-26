@@ -1,0 +1,17 @@
+{
+  "name": "visionmate",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "dev:api": "pnpm --filter @visionmate/api start:dev",
+    "build:api": "pnpm --filter @visionmate/api build",
+    "test:api": "pnpm --filter @visionmate/api test",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  }
+}
