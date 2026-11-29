@@ -34,18 +34,21 @@ export class AuthService {
       parallelism: Number(this.config.get('ARGON2_PARALLELISM', 1))
     });
 
-    const user = await this.users.save(this.users.create({
-      email,
-      passwordHash,
-      displayName: dto.displayName?.trim() || null
-    }));
+    const user = await this.users.save(
+      this.users.create({
+        email,
+        passwordHash,
+        displayName: dto.displayName?.trim() || null
+      })
+    );
     const tokens = await this.issueTokenPair(user, context);
     return { user: this.publicUser(user), tokens };
   }
 
   async login(dto: LoginDto, context: RequestContext): Promise<{ user: object; tokens: TokenPair }> {
     const email = dto.email.trim().toLowerCase();
-    const user = await this.users.createQueryBuilder('user')
+    const user = await this.users
+      .createQueryBuilder('user')
       .addSelect('user.passwordHash')
       .where('user.email = :email', { email })
       .andWhere('user.deletedAt IS NULL')
@@ -119,14 +122,16 @@ export class AuthService {
     const refreshToken = `${sessionId}.${secret}`;
     const days = Number(this.config.get('REFRESH_TOKEN_TTL_DAYS', 30));
 
-    await this.sessions.save(this.sessions.create({
-      id: this.hexToUuid(sessionId),
-      userId: user.id,
-      tokenHash: this.hashToken(refreshToken),
-      expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
-      userAgent: context.userAgent?.slice(0, 500) ?? null,
-      ipAddress: context.ipAddress?.slice(0, 64) ?? null
-    }));
+    await this.sessions.save(
+      this.sessions.create({
+        id: this.hexToUuid(sessionId),
+        userId: user.id,
+        tokenHash: this.hashToken(refreshToken),
+        expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
+        userAgent: context.userAgent?.slice(0, 500) ?? null,
+        ipAddress: context.ipAddress?.slice(0, 64) ?? null
+      })
+    );
 
     return { accessToken, refreshToken, tokenType: 'Bearer', expiresIn };
   }
