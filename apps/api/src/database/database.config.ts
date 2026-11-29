@@ -4,11 +4,12 @@ import { RefreshSession } from '../modules/auth/entities/refresh-session.entity'
 
 export const databaseConfig: TypeOrmModuleOptions = {
   type: 'postgres',
-  host: process.env.DATABASE_HOST ?? 'localhost',
-  port: Number(process.env.DATABASE_PORT ?? 5432),
-  username: process.env.DATABASE_USER ?? 'visionmate',
-  password: process.env.DATABASE_PASSWORD ?? 'visionmate_dev',
-  database: process.env.DATABASE_NAME ?? 'visionmate',
+  url: process.env.DATABASE_URL,
+  // host: process.env.DATABASE_HOST ?? 'localhost',
+  // port: Number(process.env.DATABASE_PORT ?? 5432),
+  // username: process.env.DATABASE_USER ?? 'visionmate',
+  // password: process.env.DATABASE_PASSWORD ?? 'visionmate_dev',
+  // database: process.env.DATABASE_NAME ?? 'visionmate',
   entities: [User, RefreshSession],
   migrations: [`${__dirname}/migrations/*{.ts,.js}`],
   synchronize: false,
