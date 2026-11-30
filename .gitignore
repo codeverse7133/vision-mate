@@ -15,3 +15,7 @@ test-results/
 .DS_Store
 
 *.tsbuildinfo
+
+# Local test evidence
+storage/evidence/
+apps/api/storage/evidence/

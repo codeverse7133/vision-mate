@@ -8,4 +8,11 @@ import { Workspace } from '../workspaces/workspace.entity'
 import { WorkspaceMember } from '../workspaces/workspace-member.entity'
 import { RefreshSession } from '../auth/refresh-session.entity'
 import { EnvironmentConfig } from '../environments/environment-config.entity'
-export default new DataSource({ type: 'postgres', url: process.env.DATABASE_URL ?? 'postgresql://webpilot:webpilot_dev@localhost:5432/webpilot', entities: [Project, User, Workspace, WorkspaceMember, RefreshSession, EnvironmentConfig], migrations: [__dirname + '/migrations/*{.ts,.js}'], synchronize: false, migrationsTableName: 'typeorm_migrations' })
+import { Runner } from '../runners/runner.entity'
+import { AutomationJob } from '../runners/automation-job.entity'
+import { DiscoverySnapshot } from '../discovery/discovery-snapshot.entity'
+import { TestCase } from '../test-management/test-case.entity'
+import { TestPlan } from '../test-management/test-plan.entity'
+import { TestExecution } from '../executions/test-execution.entity'
+import { ExecutionEvidence } from '../executions/execution-evidence.entity'
+export default new DataSource({ type: 'postgres', url: process.env.DATABASE_URL ?? 'postgresql://webpilot:webpilot_dev@localhost:5432/webpilot', entities: [Project, User, Workspace, WorkspaceMember, RefreshSession, EnvironmentConfig, Runner, AutomationJob, DiscoverySnapshot, TestCase, TestPlan, TestExecution, ExecutionEvidence], migrations: [__dirname + '/migrations/*{.ts,.js}'], synchronize: false, migrationsTableName: 'typeorm_migrations' })

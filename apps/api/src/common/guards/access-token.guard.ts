@@ -8,10 +8,7 @@ import { WorkspaceMember } from '../../workspaces/workspace-member.entity'
 
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
-  constructor(
-    @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>,
-  ) {}
+  constructor(@InjectRepository(User) private readonly users: Repository<User>, @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>) {}
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<AuthRequest>()
     const header = request.headers['authorization']
@@ -24,13 +21,7 @@ export class AccessTokenGuard implements CanActivate {
     if (!user) throw new UnauthorizedException('User is unavailable')
     const membership = await this.members.findOne({ where: { userId: user.id, workspaceId: String(payload.wid) } })
     if (!membership) throw new UnauthorizedException('Workspace membership is unavailable')
-    request.user = {
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      workspaceId: membership.workspaceId,
-      role: membership.role,
-    }
+    request.user = { id: user.id, email: user.email, displayName: user.displayName, workspaceId: membership.workspaceId, role: membership.role }
     return true
   }
 }

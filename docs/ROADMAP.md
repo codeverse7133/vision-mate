@@ -1,16 +1,16 @@
 # Implementation roadmap
 
-| Phase | Scope | Status | Exit criteria |
+| Phase | Scope | Source status | Acceptance status |
 |---|---|---|---|
-| 0 | Monorepo, Next dashboard, Nest API, PostgreSQL, migrations, Project CRUD | Implemented; local acceptance pending | Install/build/typecheck; migration; health endpoint; dashboard/API integration |
-| 1 | Identity, sessions, workspaces, memberships, RBAC | Implemented; runtime/E2E acceptance pending | Auth E2E, tenant isolation, secure cookie lifecycle |
-| 2 | Projects/environments, `.env` import, encrypted secrets | Implemented; runtime/security acceptance pending | CRUD, secret redaction and authorization tests |
-| 3 | Playwright runner registration, heartbeat, secure job leasing | Not started | Runner registration and lease/heartbeat E2E |
-| 4 | Website discovery, routes/forms/components/locators | Not started | Discovery report and SSRF test suite |
-| 5 | Typed test DSL, test cases/templates, human approval | Not started | Versioned plans, validation and approval workflow |
-| 6 | Execution orchestration, Playwright actions/assertions, evidence | Not started | Real browser run with screenshots/traces/logs |
-| 7 | Reports, comparison, flaky detection, export | Not started | Evidence-backed run report |
-| 8 | Scheduling, notifications, optional AI adapters/integrations | Not started | Scheduled run and AI-disabled fallback |
-| 9 | Deployment hardening, observability, backups, quotas | Not started | Security review, load tests and deployment runbook |
+| 0 | Monorepo, Next dashboard, Nest API, PostgreSQL, migrations, Project CRUD | Implemented | Pending local install/build/runtime acceptance |
+| 1 | Identity, sessions, workspaces, memberships, RBAC | Implemented | Pending auth and tenant-isolation E2E |
+| 2 | Projects/environments, `.env` import, encrypted secrets | Implemented | Pending CRUD and secret-redaction tests |
+| 3 | Runner registration, token auth, heartbeat, job leasing, bounded retries | Implemented | Pending runner/API integration test |
+| 4 | Website discovery, same-origin crawling, forms/buttons/links, DOM selectors | Implemented | Pending discovery and SSRF/security tests |
+| 5 | Typed test DSL, test cases, plans, submission and human approval | Implemented | Pending validation and approval E2E |
+| 6 | Playwright execution, screenshots, trace evidence, execution history | Implemented | Pending real browser execution and evidence download test |
+| 7 | Advanced reporting, visual comparison, flaky detection, exports | Not started | Not accepted |
+| 8 | Scheduling, notifications, optional AI adapters/integrations | Not started | Not accepted |
+| 9 | Production hardening, observability, backups, quotas, deployment | Not started | Not accepted |
 
-The code is Figma-independent. Phases 1–2 are implemented in source but remain unaccepted until dependencies install, migrations and runtime tests pass on the target machine.
+Phases 3–6 are now represented in source and migrations. The project is not considered accepted until the acceptance checklists pass against a real PostgreSQL instance and Chromium runner.
