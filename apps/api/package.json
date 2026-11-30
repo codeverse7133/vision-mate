@@ -9,9 +9,11 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
-    "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
-    "migration:generate": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate src/database/migrations/Auto"
+    "typeorm": "npm run build && npx typeorm -d dist/database/data-source.js",
+    "migration:generate": "npm run typeorm -- migration:generate",
+    "migration:run": "npm run typeorm -- migration:run",
+    "migration:revert": "npm run typeorm -- migration:revert",
+    "db:drop": "npm run typeorm schema:drop"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",
@@ -25,7 +27,9 @@
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "typeorm": "^0.3.27"
+    "typeorm": "^0.3.27",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.10",
@@ -33,6 +37,8 @@
     "@types/node": "^22.19.1",
     "ts-node": "^10.9.2",
     "typeorm-ts-node-commonjs": "^0.3.20",
-    "typescript": "~5.8.3"
+    "typescript": "~5.8.3",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/express": "^5.0.3"
   }
 }

@@ -1,56 +1,83 @@
 # WebPilot
 
-An independent website testing automation platform. The uploaded repository was a Figma Make + Next.js + Payload prototype. This clean migration uses **Next.js + NestJS + PostgreSQL + Playwright**.
+An independent website testing automation platform migrated away from the original Figma Make prototype. The application runs as a normal monorepo with **Next.js + NestJS + PostgreSQL + Playwright**. It does not require a Figma account, Figma Make runtime, Figma API, Payload CMS or generated Figma asset loader.
 
 ## Monorepo
 
-- `apps/web`: Next.js App Router dashboard
-- `apps/api`: NestJS REST API + TypeORM
-- `apps/runner`: Node.js + Playwright runner foundation
+- `apps/web`: Next.js App Router dashboard, authentication screens and project environment UI
+- `apps/api`: NestJS REST API, TypeORM entities and migrations
+- `apps/runner`: Node.js + Playwright runner foundation (actual execution is a later phase)
 - `packages/shared`: shared API/domain contracts
-
-No Figma account, Figma Make runtime, Figma API, Payload CMS or generated Figma asset loader is required.
 
 ## Requirements
 
 - Node.js 22.12+
-- pnpm 10 (`corepack pnpm` works without globally installing pnpm)
-- Docker Desktop, or a local PostgreSQL 15+ instance
+- pnpm 10 (`corepack pnpm`)
+- Docker Desktop, or PostgreSQL 15+
 
 ## Run on Windows PowerShell
 
 ```powershell
 Copy-Item .env.example .env
 Copy-Item apps/web/.env.local.example apps/web/.env.local
+# Replace AUTH_ACCESS_SECRET and SECRETS_ENCRYPTION_KEY with unique generated values.
 corepack pnpm install
 corepack pnpm db:up
 corepack pnpm --filter @webpilot/api migration:run
 corepack pnpm dev
 ```
 
-Open the dashboard at http://localhost:3000, API health at http://localhost:4000/api/v1/health and projects API at http://localhost:4000/api/v1/projects.
+Open:
+- Dashboard: http://localhost:3000
+- Register: http://localhost:3000/register
+- Login: http://localhost:3000/login
+- API health: http://localhost:4000/api/v1/health
 
 If PowerShell blocks `pnpm.ps1`, use `corepack pnpm ...` or `pnpm.cmd ...`.
 
-Install browser binaries for the runner:
+## Implemented
+
+### Phase 0 — Foundation
+- Independent responsive Next.js dashboard based on the supplied prototype's product direction.
+- NestJS API, PostgreSQL connection and TypeORM migrations.
+- Project create/list/read/update/delete APIs.
+- Playwright runner package foundation and browser doctor command.
+
+### Phase 1 — Identity & Workspace
+- Email/password registration and login.
+- bcrypt password hashing.
+- HttpOnly access and refresh cookies; short-lived signed access tokens.
+- Refresh token hashing at rest and refresh-token rotation.
+- Logout/revocation.
+- Workspace creation and membership roles (`owner`, `admin`, `member`, `viewer`).
+- Project API isolation by workspace and role-based write restrictions.
+
+### Phase 2 — Project & Environment
+- Workspace-scoped projects.
+- Project environments with separate URLs for development/staging/production.
+- Environment secrets encrypted at rest using AES-256-GCM.
+- Secret values are never returned in API responses.
+- UI for creating and deleting project environments.
+
+## Database migrations
+
+`synchronize` is disabled. Run migrations explicitly:
 
 ```powershell
-corepack pnpm --filter @webpilot/runner exec playwright install chromium
-corepack pnpm --filter @webpilot/runner doctor
+corepack pnpm --filter @webpilot/api migration:run
 ```
 
-## Implemented in this foundation slice
+Phase 1–2 adds migration `1764401000000-IdentityWorkspaceEnvironments.ts`. Existing Phase 0 projects are preserved in a separate legacy workspace; they are not automatically assigned to the first newly registered user.
 
-- Independent responsive Next.js dashboard inspired by the uploaded prototype.
-- NestJS REST API, PostgreSQL connection and TypeORM initial migration.
-- Project create/list/read/update/delete API; create/list/delete UI integration.
-- Runner doctor command and Playwright dependency.
-- TypeORM schema synchronization is disabled; migrations own schema changes.
+## Required secrets
+
+- `AUTH_ACCESS_SECRET`: at least 32 characters, unique per deployment.
+- `SECRETS_ENCRYPTION_KEY`: base64-encoded 32-byte key, unique per deployment.
+
+Back up the encryption key securely. If it is lost, existing environment secret values cannot be decrypted. Never commit `.env`.
 
 ## Not implemented yet
 
-Authentication, workspace isolation/RBAC, environment secret vault, website discovery, test DSL/editor, approval workflow, runner registration/job leasing, actual browser execution, screenshots/traces/reports, scheduling, notifications and optional AI are later phases. The dashboard deliberately shows placeholders instead of fake execution statistics.
+Website discovery/crawling, SSRF and DNS/IP protection, test DSL/editor, human approval workflow, runner registration and job leasing, actual browser execution, screenshots/traces/reports, scheduling, notifications, invitation/email flows, password reset, MFA and optional AI are future phases. Do not expose this local-development build publicly or enable arbitrary website execution until the security controls and runner isolation are implemented.
 
-## Security boundary
-
-This first local-development slice has no authentication. Do not expose it to the public internet. Authentication and workspace isolation are Phase 1. SSRF/network egress protections are mandatory before remote website discovery or browser execution is enabled.
+See `docs/PHASE-1-2-IMPLEMENTATION.md` and `docs/PHASE-1-2-ACCEPTANCE.md` for API details and verification steps.

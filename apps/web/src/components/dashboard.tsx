@@ -7,10 +7,16 @@ const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000/a
 const navigation = [['Overview', '▦'], ['Projects', '▰'], ['Test cases', '☷'], ['Test runs', '▶'], ['Reports', '▥'], ['Schedules', '◷'], ['Runners', '▤']]
 
 async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiBase}${path}`, {
+  const request = () => fetch(`${apiBase}${path}`, {
     ...init,
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
+  let response = await request()
+  if (response.status === 401 && !['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'].includes(path)) {
+    const refreshed = await fetch(`${apiBase}/auth/refresh`, { method: 'POST', credentials: 'include' })
+    if (refreshed.ok) response = await request()
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => null)
     const message = Array.isArray(payload?.message) ? payload.message.join(', ') : payload?.message
@@ -27,12 +33,15 @@ export default function Dashboard({ initialProjects }: { initialProjects: Projec
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [apiOnline, setApiOnline] = useState(true)
+  const [authenticated, setAuthenticated] = useState(false)
+  const [account, setAccount] = useState<{ displayName: string; email: string } | null>(null)
 
   useEffect(() => {
     let mounted = true
-    apiRequest<ProjectSummary[]>('/projects')
+    apiRequest<{ user: { displayName: string; email: string } }>('/auth/me')
+      .then((result) => { if (mounted) { setAccount(result.user); setAuthenticated(true); return apiRequest<ProjectSummary[]>('/projects') } return [] as ProjectSummary[] })
       .then((rows) => { if (mounted) { setProjects(rows); setApiOnline(true) } })
-      .catch(() => { if (mounted) setApiOnline(false) })
+      .catch((cause) => { if (mounted) { setApiOnline(true); if (cause instanceof Error && /Authentication|required|expired/i.test(cause.message)) window.location.replace('/login'); else setApiOnline(false) } })
     return () => { mounted = false }
   }, [])
 
@@ -63,6 +72,10 @@ export default function Dashboard({ initialProjects }: { initialProjects: Projec
     }
   }
 
+  async function handleLogout() {
+    try { await apiRequest('/auth/logout', { method: 'POST' }) } finally { window.location.replace('/login') }
+  }
+
   async function handleDelete(id: string) {
     if (!window.confirm('Delete this project? This cannot be undone.')) return
     try {
@@ -80,6 +93,8 @@ export default function Dashboard({ initialProjects }: { initialProjects: Projec
     { label: 'Pass rate', value: '—', hint: 'Available after real executions', icon: '✓', tone: 'orange' },
   ]
 
+  if (!authenticated) return <div className="app-shell loading-shell">Checking your secure session…</div>
+
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="/"><span className="brand-mark">↗</span>webpilot<i /></a>
@@ -89,17 +104,17 @@ export default function Dashboard({ initialProjects }: { initialProjects: Projec
       <div className="sidebar-bottom">
         <div className="runner-card"><b>✦　Built for your workflow</b><p>Your browser. Your environment.<br />Run tests locally, stay in control.</p><button onClick={() => setActive('Runners')}>Set up local runner　→</button></div>
         <button className="plain-link">▤　Documentation</button><button className="plain-link">?　Help & feedback</button>
-        <div className="profile"><span className="profile-avatar">WP</span><span><b>Local workspace</b><small>Authentication in Phase 1</small></span></div>
+        <div className="profile"><span className="profile-avatar">WP</span><span><b>{account?.displayName ?? 'WebPilot user'}</b><small>{account?.email ?? 'Authenticated session'}</small></span></div>
       </div>
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>›</b><strong>{active}</strong></div><div className="top-actions"><label className="search"><span>⌕</span><input aria-label="Search projects" placeholder="Search projects..." value={search} onChange={(event) => setSearch(event.target.value)} /></label><span className={`api-status ${apiOnline ? 'online' : 'offline'}`}><i />{apiOnline ? 'API connected' : 'API offline'}</span><span className="top-avatar">WP</span></div></header>
+      <header className="topbar"><div className="breadcrumbs"><span>Workspace</span><b>›</b><strong>{active}</strong></div><div className="top-actions"><label className="search"><span>⌕</span><input aria-label="Search projects" placeholder="Search projects..." value={search} onChange={(event) => setSearch(event.target.value)} /></label><span className={`api-status ${apiOnline ? 'online' : 'offline'}`}><i />{apiOnline ? 'API connected' : 'API offline'}</span><button className="top-avatar" title="Sign out" onClick={() => void handleLogout()}>↪</button></div></header>
       <div className="content">
         <div className="page-heading"><div><p className="eyebrow">WORKSPACE OVERVIEW</p><h1>{active === 'Overview' ? 'Good to see you.' : active}</h1><p className="subtitle">Manage your websites and prepare reliable browser tests.</p></div><button className="button primary" onClick={() => { setError(''); setShowCreate(true) }}>＋ Add project</button></div>
         <section className="stat-grid">{stats.map((stat) => <article className="stat-card" key={stat.label}><div className="stat-top"><span>{stat.label}</span><span className={`stat-icon ${stat.tone}`}>{stat.icon}</span></div><strong>{stat.value}</strong><small>{stat.hint}</small></article>)}</section>
         <section className="section-card"><div className="section-heading"><div><h2>Projects</h2><p>Websites connected to your testing workspace</p></div><button className="button secondary" onClick={() => setShowCreate(true)}>＋ New project</button></div>
-          {filteredProjects.length > 0 ? <div className="table-wrap"><table><thead><tr><th>PROJECT</th><th>BASE URL</th><th>ENVIRONMENT</th><th>ADDED</th><th /></tr></thead><tbody>{filteredProjects.map((project) => <tr key={project.id}><td><span className="project-avatar">{project.name.slice(0, 1).toUpperCase()}</span><span className="project-name">{project.name}</span></td><td><a href={project.baseUrl} target="_blank" rel="noreferrer">{project.baseUrl}</a></td><td><span className={`environment ${project.environment}`}>{project.environment}</span></td><td>{new Date(project.createdAt).toLocaleDateString()}</td><td><button className="icon-button" aria-label={`Delete ${project.name}`} onClick={() => void handleDelete(project.id)}>···</button></td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon">▰</div><h3>{search ? 'No matching projects' : 'No projects yet'}</h3><p>{search ? 'Try another search term.' : 'Add a website to start building your automated testing workspace.'}</p>{!search && <button className="button primary" onClick={() => setShowCreate(true)}>＋ Create your first project</button>}</div>}
+          {filteredProjects.length > 0 ? <div className="table-wrap"><table><thead><tr><th>PROJECT</th><th>BASE URL</th><th>ENVIRONMENT</th><th>ADDED</th><th /></tr></thead><tbody>{filteredProjects.map((project) => <tr key={project.id}><td><span className="project-avatar">{project.name.slice(0, 1).toUpperCase()}</span><span className="project-name">{project.name}</span></td><td><a href={project.baseUrl} target="_blank" rel="noreferrer">{project.baseUrl}</a></td><td><span className={`environment ${project.environment}`}>{project.environment}</span></td><td>{new Date(project.createdAt).toLocaleDateString()}</td><td><div className="project-actions"><a className="button secondary" href={`/projects/${project.id}/environments`}>Environments</a><button className="icon-button" aria-label={`Delete ${project.name}`} onClick={() => void handleDelete(project.id)}>···</button></div></td></tr>)}</tbody></table></div> : <div className="empty-state"><div className="empty-icon">▰</div><h3>{search ? 'No matching projects' : 'No projects yet'}</h3><p>{search ? 'Try another search term.' : 'Add a website to start building your automated testing workspace.'}</p>{!search && <button className="button primary" onClick={() => setShowCreate(true)}>＋ Create your first project</button>}</div>}
         </section>
         <section className="next-step"><div className="next-icon">✦</div><div><b>Next up: website discovery</b><p>WebPilot will inspect pages, forms, links and interactive elements before proposing test scenarios for your approval.</p></div><span className="phase-tag">UPCOMING PHASE</span></section>
         <footer>WebPilot · Independent Next.js + NestJS application <span>Figma-free · Local-first runner architecture</span></footer>
