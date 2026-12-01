@@ -1,24 +1,101 @@
 'use client'
-import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+
+import { useParams } from 'next/navigation'
 import { useEffect, useState, type FormEvent } from 'react'
+import { apiRequest } from '@/lib/api'
 
 type Environment = { id: string; projectId: string; name: string; type: string; baseUrl: string; secretKeys: string[]; secretCount: number; createdAt: string }
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:4000/api/v1'
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const request = () => fetch(`${apiBase}${path}`, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...init?.headers } })
-  let response = await request()
-  if (response.status === 401) { const refresh = await fetch(`${apiBase}/auth/refresh`, { method: 'POST', credentials: 'include' }); if (refresh.ok) response = await request() }
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(Array.isArray(body.message) ? body.message.join(', ') : body.message || 'Request failed')
-  return body as T
-}
+
 export default function ProjectEnvironmentsPage() {
-  const params = useParams<{ projectId: string }>(); const router = useRouter(); const projectId = params.projectId
-  const [rows,setRows]=useState<Environment[]>([]); const [projectName,setProjectName]=useState('Project environments'); const [error,setError]=useState(''); const [saving,setSaving]=useState(false)
-  useEffect(()=>{ let active=true; Promise.all([api<{name:string}>(`/projects/${projectId}`),api<Environment[]>(`/projects/${projectId}/environments`)]).then(([project,envs])=>{if(active){setProjectName(project.name);setRows(envs)}}).catch((e)=>{if(active){const message=e instanceof Error?e.message:'Could not load environments';if(/Authentication|required|expired/i.test(message)) router.replace('/login'); else setError(message)}}); return ()=>{active=false} },[projectId,router])
-  async function create(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setSaving(true);setError('');const formElement=event.currentTarget; const form=new FormData(formElement); const raw=String(form.get('secrets')||'').trim();let secrets:Record<string,string>={};try{if(raw)secrets=Object.fromEntries(raw.split('\n').filter(Boolean).map(line=>{const i=line.indexOf('=');if(i<1)throw new Error('Secrets must use KEY=value, one per line');return [line.slice(0,i).trim(),line.slice(i+1)]}))}catch(e){setError(e instanceof Error?e.message:'Invalid secrets');setSaving(false);return}
-    try{const file=form.get('envFile') as File|null; const base={name:String(form.get('name')),type:String(form.get('type')),baseUrl:String(form.get('baseUrl'))}; const created=await api<Environment>(`/projects/${projectId}/environments${file&&file.size>0?'/import':''}`,{method:'POST',body:JSON.stringify(file&&file.size>0?{...base,content:await file.text()}:{...base,secrets})});setRows(v=>[...v,created]);formElement.reset()}catch(e){setError(e instanceof Error?e.message:'Could not save environment')}finally{setSaving(false)} }
-  async function remove(id:string){if(!confirm('Delete this environment?'))return;try{await api(`/projects/${projectId}/environments/${id}`,{method:'DELETE'});setRows(v=>v.filter(r=>r.id!==id))}catch(e){setError(e instanceof Error?e.message:'Could not delete environment')}}
-  return <main className="env-page"><header className="env-header"><Link href="/">← Back to projects</Link><span className="brand"><span className="brand-mark">↗</span>webpilot<i /></span></header><section className="env-content"><p className="eyebrow">PROJECT CONFIGURATION</p><h1>{projectName}</h1><p className="subtitle">Manage development, staging and production URLs. Secret values are encrypted before storage and are never returned by the API.</p>{error&&<p className="form-error">{error}</p>}<div className="env-grid"><section className="section-card env-list"><div className="section-heading"><div><h2>Environments</h2><p>{rows.length} configured</p></div></div>{rows.length===0?<div className="empty-state"><h3>No environments configured</h3><p>Create one to separate test targets and credentials.</p></div>:rows.map(row=><article className="env-item" key={row.id}><div><b>{row.name}</b><span className={`environment ${row.type}`}>{row.type}</span><p><a href={row.baseUrl} target="_blank" rel="noreferrer">{row.baseUrl}</a></p><small>{row.secretCount} encrypted secret(s): {row.secretKeys.join(', ')||'none'}</small></div><button className="button secondary" onClick={()=>void remove(row.id)}>Delete</button></article>)}</section><section className="section-card env-create"><h2>Add environment</h2><p>Use one environment per target URL.</p><form onSubmit={create}><label>Environment name<input name="name" required minLength={2} maxLength={100} placeholder="Staging" /></label><label>Environment type<select name="type" defaultValue="staging"><option value="development">Development</option><option value="staging">Staging</option><option value="production">Production</option></select></label><label>Base URL<input name="baseUrl" type="url" required placeholder="https://staging.example.com" /></label><label>Import .env file <small>(optional; takes precedence over manual variables)</small><input name="envFile" type="file" accept=".env,.txt,text/plain" /></label><label>Secrets <small>(optional, KEY=value per line if no file is selected)</small><textarea name="secrets" rows={6} placeholder={'TEST_USER_EMAIL=test@example.com\nTEST_USER_PASSWORD=change-me'} /></label><small className="auth-note">Secret values are encrypted using AES-256-GCM. They are not included in list responses.</small><button className="button primary" disabled={saving}>{saving?'Saving…':'Save environment'}</button></form></section></div></section></main>
+  const { projectId } = useParams<{ projectId: string }>()
+  const [rows, setRows] = useState<Environment[]>([])
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  async function load() {
+    setError('')
+    try { setRows(await apiRequest<Environment[]>(`/projects/${projectId}/environments`)) }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load environments.') }
+    finally { setLoading(false) }
+  }
+
+  useEffect(() => { void load() }, [projectId])
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const raw = String(form.get('secrets') || '').trim()
+    let secrets: Record<string, string> = {}
+    try {
+      if (raw) secrets = Object.fromEntries(raw.split('\n').filter(Boolean).map((line) => {
+        const index = line.indexOf('=')
+        if (index < 1) throw new Error('Secrets must use KEY=value, one per line.')
+        return [line.slice(0, index).trim(), line.slice(index + 1)]
+      }))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Invalid secrets.')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const file = form.get('envFile') as File | null
+      const base = { name: String(form.get('name')), type: String(form.get('type')), baseUrl: String(form.get('baseUrl')) }
+      await apiRequest(file && file.size > 0 ? `/projects/${projectId}/environments/import` : `/projects/${projectId}/environments`, {
+        method: 'POST',
+        body: JSON.stringify(file && file.size > 0 ? { ...base, content: await file.text() } : { ...base, secrets }),
+      })
+      formElement.reset()
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save environment.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove(id: string) {
+    if (!window.confirm('Delete this environment?')) return
+    try {
+      await apiRequest(`/projects/${projectId}/environments/${id}`, { method: 'DELETE' })
+      setRows((current) => current.filter((row) => row.id !== id))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete environment.')
+    }
+  }
+
+  return (
+    <>
+      <div className="page-heading compact-heading"><div><p className="eyebrow">PROJECT CONFIGURATION</p><h2>Environments</h2><p className="page-subtitle">Configure target URLs and encrypted variables for each deployment stage.</p></div></div>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      <div className="environment-layout">
+        <section className="section-card">
+          <div className="section-heading"><div><h2>Configured environments</h2><p>{rows.length} environment{rows.length === 1 ? '' : 's'} · secret values are write-only</p></div><button className="button secondary small" onClick={() => void load()}>↻ Refresh</button></div>
+          {loading ? <div className="loading-state">Loading environments…</div> : rows.length ? <div className="environment-list">
+            {rows.map((row) => <article className="environment-item" key={row.id}>
+              <span className={`environment-icon ${row.type}`}>◉</span>
+              <div className="environment-copy"><div className="environment-title"><b>{row.name}</b><span className={`environment ${row.type}`}>{row.type}</span></div><a href={row.baseUrl} target="_blank" rel="noreferrer">{row.baseUrl}</a><small>{row.secretCount} encrypted secret{row.secretCount === 1 ? '' : 's'} · {row.secretKeys.join(', ') || 'No secret keys'}</small></div>
+              <button className="button danger small" onClick={() => void remove(row.id)}>Delete</button>
+            </article>)}
+          </div> : <div className="empty-state compact"><span className="empty-icon">◎</span><h3>No environments configured</h3><p>Create an environment to separate your test URLs and credentials.</p></div>}
+        </section>
+
+        <section className="section-card form-card">
+          <div className="section-heading"><div><h2>Add environment</h2><p>Secret values are encrypted by the API before storage.</p></div></div>
+          <form className="stack-form" onSubmit={create}>
+            <label>Environment name<input name="name" required minLength={2} maxLength={100} placeholder="Staging" /></label>
+            <label>Environment type<select name="type" defaultValue="staging"><option value="development">Development</option><option value="staging">Staging</option><option value="production">Production</option></select></label>
+            <label>Base URL<input name="baseUrl" type="url" required placeholder="https://staging.example.com" /></label>
+            <label>Import .env file <span className="optional">(optional)</span><input className="file-control" name="envFile" type="file" accept=".env,.txt,text/plain" /></label>
+            <label>Secret variables <span className="optional">(KEY=value, one per line)</span><textarea name="secrets" rows={5} spellCheck={false} placeholder={'TEST_USER_EMAIL=test@example.com\nTEST_USER_PASSWORD=••••••••'} /></label>
+            <p className="form-hint">Values are encrypted using AES-256-GCM. The API returns key names and counts, never secret values.</p>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button className="button primary" disabled={saving}>{saving ? 'Saving…' : 'Save environment'}</button>
+          </form>
+        </section>
+      </div>
+    </>
+  )
 }

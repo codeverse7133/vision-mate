@@ -13,12 +13,29 @@ import { ProjectsService } from './projects.service'
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projects: ProjectsService) {}
-  @Get() findAll(@CurrentUser() user: AuthenticatedUser) { return this.projects.findAll(user.workspaceId) }
-  @Get(':id') findOne(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) { return this.projects.findOne(user.workspaceId, id) }
+  @Get() findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.projects.findAll(user.workspaceId)
+  }
+  @Get(':id') findOne(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.projects.findOne(user.workspaceId, id)
+  }
   @Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN, WorkspaceRole.MEMBER)
-  @Post() create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateProjectDto) { return this.projects.create(user.workspaceId, input) }
+  @Post()
+  create(@CurrentUser() user: AuthenticatedUser, @Body() input: CreateProjectDto) {
+    return this.projects.create(user.workspaceId, input)
+  }
   @Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN, WorkspaceRole.MEMBER)
-  @Patch(':id') update(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string, @Body() input: UpdateProjectDto) { return this.projects.update(user.workspaceId, id, input) }
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: UpdateProjectDto,
+  ) {
+    return this.projects.update(user.workspaceId, id, input)
+  }
   @Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN)
-  @Delete(':id') remove(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) { return this.projects.remove(user.workspaceId, id) }
+  @Delete(':id')
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.projects.remove(user.workspaceId, id)
+  }
 }

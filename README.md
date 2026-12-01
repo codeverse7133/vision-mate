@@ -16,6 +16,24 @@ WebPilot is an independent website testing automation platform built with **Next
 - Docker Desktop, or PostgreSQL 15+
 - Chromium installed by Playwright on every runner machine
 
+
+## UI routes
+
+The dashboard uses URL-based Next.js App Router navigation:
+
+- `/` — workspace overview
+- `/projects` and `/projects/new` — project list and creation
+- `/projects/:projectId` — project overview
+- `/projects/:projectId/environments` — environment configuration
+- `/projects/:projectId/testing` — discovery, test case builder, test plan approval and execution history
+- `/test-cases`, `/test-runs`, `/reports` — project-scoped quality views
+- `/runners` — local runner registration and management
+- `/schedules` — explicit placeholder; recurring scheduling is not implemented by the API yet
+- `/settings` — read-only account/workspace details
+- `/login`, `/register` — authentication
+
+See `docs/UPLOADED-CODEBASE-AUDIT.md` for the analysis of the supplied Figma Make prototype and `docs/UI-ROUTING.md` for the route/backend mapping.
+
 ## Run API and dashboard (Windows PowerShell)
 
 ```powershell
