@@ -1,18 +1,18 @@
-import 'reflect-metadata';
-import { DataSource } from 'typeorm';
-import { User } from '../modules/auth/entities/user.entity';
-import { RefreshSession } from '../modules/auth/entities/refresh-session.entity';
-
-export default new DataSource({
-  type: 'postgres',
-  url: process.env.DATABASE_URL,
-  // host: process.env.DATABASE_HOST ?? 'localhost',
-  // port: Number(process.env.DATABASE_PORT ?? 5432),
-  // username: process.env.DATABASE_USER ?? 'visionmate',
-  // password: process.env.DATABASE_PASSWORD ?? 'visionmate_dev',
-  // database: process.env.DATABASE_NAME ?? 'visionmate',
-  entities: [User, RefreshSession],
-  migrations: [`${__dirname}/migrations/*{.ts,.js}`],
-  synchronize: false,
-  logging: false
-});
+import 'reflect-metadata'
+import dotenv from 'dotenv'
+dotenv.config({ path: '../../.env' })
+import { DataSource } from 'typeorm'
+import { Project } from '../projects/project.entity'
+import { User } from '../users/user.entity'
+import { Workspace } from '../workspaces/workspace.entity'
+import { WorkspaceMember } from '../workspaces/workspace-member.entity'
+import { RefreshSession } from '../auth/refresh-session.entity'
+import { EnvironmentConfig } from '../environments/environment-config.entity'
+import { Runner } from '../runners/runner.entity'
+import { AutomationJob } from '../runners/automation-job.entity'
+import { DiscoverySnapshot } from '../discovery/discovery-snapshot.entity'
+import { TestCase } from '../test-management/test-case.entity'
+import { TestPlan } from '../test-management/test-plan.entity'
+import { TestExecution } from '../executions/test-execution.entity'
+import { ExecutionEvidence } from '../executions/execution-evidence.entity'
+export default new DataSource({ type: 'postgres', url: process.env.DATABASE_URL ?? 'postgresql://webpilot:webpilot_dev@localhost:5432/webpilot', entities: [Project, User, Workspace, WorkspaceMember, RefreshSession, EnvironmentConfig, Runner, AutomationJob, DiscoverySnapshot, TestCase, TestPlan, TestExecution, ExecutionEvidence], migrations: [__dirname + '/migrations/*{.ts,.js}'], synchronize: false, migrationsTableName: 'typeorm_migrations' })

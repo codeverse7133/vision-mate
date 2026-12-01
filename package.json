@@ -1,17 +1,26 @@
 {
-  "name": "visionmate",
-  "version": "1.0.0",
+  "name": "webpilot",
+  "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@10.22.0",
+  "packageManager": "pnpm@10.34.3",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
-    "dev:api": "pnpm --filter @visionmate/api start:dev",
-    "build:api": "pnpm --filter @visionmate/api build",
-    "test:api": "pnpm --filter @visionmate/api test",
-    "lint": "pnpm -r lint",
-    "format": "prettier --write ."
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "lint": "turbo lint",
+    "format": "prettier --write .",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "runner:doctor": "corepack pnpm --filter @webpilot/runner doctor",
+    "runner:start": "corepack pnpm --filter @webpilot/runner agent"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
-    "typescript": "^5.9.3"
+    "turbo": "^2.5.8",
+    "typescript": "~5.8.3"
   }
 }

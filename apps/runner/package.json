@@ -1,0 +1,23 @@
+{
+  "name": "@webpilot/runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "doctor": "tsx src/cli.ts doctor",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "build": "tsc -p tsconfig.json --noEmit false",
+    "run": "tsx src/cli.ts run",
+    "agent": "tsx src/cli.ts run"
+  },
+  "dependencies": {
+    "playwright": "^1.56.1",
+    "dotenv": "^16.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "tsx": "^4.20.6",
+    "typescript": "~5.8.3"
+  }
+}
