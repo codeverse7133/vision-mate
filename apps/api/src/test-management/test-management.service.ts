@@ -7,7 +7,7 @@ import { TestPlan, TestPlanStatus } from './test-plan.entity'
 import { DiscoverySnapshot } from '../discovery/discovery-snapshot.entity'
 
 const stepProperties: Record<string, string[]> = {
-  navigate: ['type', 'path', 'selector'],
+  navigate: ['type', 'path'],
   click: ['type', 'selector'],
   fill: ['type', 'selector', 'value'],
   select: ['type', 'selector', 'value'],
@@ -25,21 +25,28 @@ interface TestConfig {
   steps: Step[]
 }
 
-const convertSteps = (steps: string[][]) => {
-  return steps.map((step, index) => {
-    return Object.fromEntries(Array.from({ length: step.length / 2 }, (_, i) => [step[i * 2], step[i * 2 + 1]]))
-  })
+/**
+ * Nest's global ValidationPipe uses class-transformer with implicit conversion.
+ * In the current DTO shape (steps: unknown[]), some transformed step values can
+ * arrive as Arrays carrying the original object's enumerable properties.
+ * Convert only that recognizable shape back to a plain object. Ordinary arrays
+ * (including []) remain invalid and are never silently accepted.
+ */
+function normalizeStep(raw: unknown): unknown {
+  if (!Array.isArray(raw) || !Object.prototype.hasOwnProperty.call(raw, 'type')) return raw
+
+  const properties = Object.keys(raw).filter((key) => !/^(0|[1-9]\d*)$/.test(key))
+  return Object.fromEntries(properties.map((key) => [key, (raw as unknown as Record<string, unknown>)[key]]))
 }
 
 function validateSteps(steps: unknown): Record<string, unknown>[] {
-  console.log('Validating steps:', steps)
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > 100)
     throw new BadRequestException('A test case must contain between 1 and 100 steps')
   return steps.map((raw, index) => {
-    console.log(`Validating step ${index + 1}:`, raw)
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    const normalized = normalizeStep(raw)
+    if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized))
       throw new BadRequestException(`Step ${index + 1} must be an object`)
-    const step = raw as Record<string, unknown>
+    const step = normalized as Record<string, unknown>
     if (typeof step.type !== 'string' || !Object.prototype.hasOwnProperty.call(stepProperties, step.type))
       throw new BadRequestException(`Step ${index + 1} has an unsupported type`)
     if (Object.keys(step).some((key) => !stepProperties[step.type as string].includes(key)))
@@ -155,20 +162,6 @@ export class TestManagementService {
     input: { name: string; description?: string; steps: unknown },
   ) {
     try {
-      /**
-       * => from
-       * steps = [
-       *  [type: 'navigate', path: '/'],
-       *  [type: 'click', selector: '#submit'],
-       *  [type: 'fill', selector: '#input', value: 'test'],
-       * ]
-       * => to
-       * steps = [
-       *  {type: 'navigate', path: '/'},
-       *  {type: 'click', selector: '#submit'},
-       *  {type: 'fill', selector: '#input', value: 'test'},
-       * ]
-       */
       await this.ensureProject(workspaceId, projectId)
       const name = input.name.trim()
       if (!name) throw new BadRequestException('Test case name cannot be empty')
@@ -179,7 +172,7 @@ export class TestManagementService {
           createdByUserId: userId,
           name,
           description: input.description?.trim() || null,
-          steps: validateSteps(convertSteps(input.steps as string[][])),
+          steps: validateSteps(input.steps),
           status: TestCaseStatus.DRAFT,
         }),
       )
